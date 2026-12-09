@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#09090b"/>
+  <meta name="description" content="VYBE — connect, share, and chat."/>
+  <title>VYBE • Connect and Share</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html { overflow-y: scroll; scrollbar-gutter: stable; }
+    body { font-family: 'Inter', sans-serif; }
+    img, video { display: block; }
+    .story-ring {
+      background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .message-bubble { max-width: 75%; }
+    .chat-scrollbar { scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+    .chat-scrollbar::-webkit-scrollbar { width: 6px; }
+    .chat-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+    emoji-picker { display:block; width:100%; height:360px; --background:#18181b; --border-color:#3f3f46; --text-color:#f4f4f5; --input-border-color:#52525b; --input-font-color:#f4f4f5; --category-emoji-size:1.2rem; }
+  </style>
+</head>
+<body class="bg-black text-white min-h-screen">
+
+  <!-- ==================== AUTH SCREEN ==================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+      <div class="text-center mb-8">
+        <h1 class="text-5xl font-bold bg-gradient-to-r from-purple-400 via-pink-500 to-red-500 bg-clip-text text-transparent">
+          VYBE
+        </h1>
+        <p class="text-gray-400 mt-2">Entertainment • Connect • Chat</p>
+      </div>
+
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-2xl">
+        <div class="flex mb-6 bg-zinc-800 rounded-xl p-1">
+          <button id="loginTab" class="flex-1 py-2 rounded-lg font-medium bg-zinc-700">Login</button>
+          <button id="registerTab" class="flex-1 py-2 rounded-lg font-medium text-gray-400">Register</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-4">
+          <input id="loginUsername" type="text" placeholder="Username"
+                 class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500"/>
+          <input id="loginPassword" type="password" placeholder="Password"
+                 class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500"/>
+          <button type="submit"
+                  class="w-full bg-gradient-to-r from-pink-500 to-purple-600 py-3 rounded-xl font-semibold hover:opacity-90 transition">
+            Log In
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="space-y-4 hidden">
+          <input id="regName" type="text" placeholder="Full Name"
+                 class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500"/>
+          <input id="regUsername" type="text" placeholder="Username"
+                 class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500"/>
+          <input id="regPassword" type="password" placeholder="Password"
+                 class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500"/>
+          <button type="submit"
+                  class="w-full bg-gradient-to-r from-pink-500 to-purple-600 py-3 rounded-xl font-semibold hover:opacity-90 transition">
+            Sign Up
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP ==================== -->
+  <div id="mainApp" class="hidden">
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-50 bg-black/80 backdrop-blur-md border-b border-zinc-800">
+      <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+        <h1 class="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">
+          VYBE
+        </h1>
+        <div class="flex items-center gap-5 text-xl">
+          <button onclick="showPage('feed')" class="hover:text-pink-400"><i class="fa-solid fa-house"></i></button>
+          <button onclick="showPage('explore')" class="hover:text-pink-400"><i class="fa-solid fa-magnifying-glass"></i></button>
+          <button onclick="showPage('create')" class="hover:text-pink-400"><i class="fa-regular fa-square-plus"></i></button>
+          <button onclick="showPage('chat')" class="hover:text-pink-400 relative">
+            <i class="fa-regular fa-comment"></i>
+            <span id="chatBadge" class="absolute -top-1 -right-2 bg-red-500 text-xs w-4 h-4 rounded-full hidden items-center justify-center">0</span>
+          </button>
+          <button onclick="showPage('profile')" class="hover:text-pink-400">
+            <img id="navAvatar" class="w-7 h-7 rounded-full object-cover border border-zinc-600" src=""/>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6">
+
+      <!-- ========== FEED PAGE ========== -->
+      <div id="feedPage">
+        <!-- Stories -->
+        <div class="flex gap-4 overflow-x-auto hide-scrollbar pb-4 mb-6">
+          <button type="button" onclick="addStory()" class="flex flex-col items-center gap-1 min-w-[72px]">
+            <div class="w-16 h-16 rounded-full story-ring p-[2px]">
+              <div class="w-full h-full rounded-full bg-zinc-900 flex items-center justify-center border-2 border-black">
+                <i class="fa-solid fa-plus text-xl"></i>
+              </div>
+            </div>
+            <span class="text-xs">Your story</span>
+          </button>
+          <div id="storiesContainer" class="flex gap-4"></div>
+        </div>
+        <div id="storyViewer" class="hidden fixed inset-0 z-[60] bg-black/90 items-center justify-center p-4" onclick="closeStory()">
+          <button type="button" class="absolute top-5 right-5 text-3xl" aria-label="Close story">&times;</button>
+          <img id="storyViewerImage" class="max-h-[85vh] max-w-full rounded-xl object-contain" alt="Story"/>
+        </div>
+
+        <!-- Posts -->
+        <div id="postsContainer" class="space-y-8 max-w-lg mx-auto"></div>
+      </div>
+
+      <!-- ========== CREATE PAGE ========== -->
+      <div id="createPage" class="hidden max-w-lg mx-auto">
+        <h2 class="text-2xl font-bold mb-6">Create new post</h2>
+        <div class="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 space-y-4">
+             <label class="block text-sm text-gray-300">Choose a photo or video
+               <input id="postImageFile" type="file" accept="image/*,video/*"
+                 class="block w-full mt-2 text-sm"/>
+             </label>
+          <textarea id="postCaption" rows="3" placeholder="Write a caption..."
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500 resize-none"></textarea>
+          <button onclick="createPost()"
+                  class="w-full bg-gradient-to-r from-pink-500 to-purple-600 py-3 rounded-xl font-semibold">
+            Share
+          </button>
+        </div>
+        <p class="text-gray-500 text-sm mt-4">For this browser-only build, keep uploads under 2 MB. For a public launch, connect cloud storage before accepting larger media.</p>
+      </div>
+
+      <!-- ========== CHAT PAGE ========== -->
+      <div id="chatPage" class="hidden">
+        <div class="mb-5">
+          <h2 class="text-2xl font-bold">Messages</h2>
+          <p class="text-sm text-zinc-400 mt-1">Catch up and stay connected.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 h-[70vh] min-h-[460px]">
+          <!-- Conversations list -->
+          <div class="bg-zinc-900/80 rounded-2xl border border-zinc-800 overflow-hidden flex flex-col shadow-xl">
+            <div class="px-4 py-4 border-b border-zinc-800">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">Conversations</span>
+                <i class="fa-regular fa-paper-plane text-pink-400"></i>
+              </div>
+            </div>
+            <div id="conversationsList" class="flex-1 overflow-y-auto chat-scrollbar"></div>
+          </div>
+
+          <!-- Chat window -->
+          <div class="md:col-span-2 bg-zinc-900/80 rounded-2xl border border-zinc-800 flex flex-col overflow-hidden shadow-xl">
+            <div id="chatHeader" class="min-h-[65px] px-5 py-3 border-b border-zinc-800 font-semibold flex items-center gap-3 bg-zinc-900">
+              <span class="w-9 h-9 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400"><i class="fa-regular fa-comments"></i></span>
+              <span class="text-zinc-300">Select a conversation</span>
+            </div>
+            <div id="messagesContainer" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 chat-scrollbar bg-gradient-to-b from-zinc-900 to-black/60"></div>
+            <div id="chatInputArea" class="p-4 border-t border-zinc-800 hidden bg-zinc-900">
+              <div id="emojiPickerWrap" class="hidden mb-3 overflow-hidden rounded-xl border border-zinc-700">
+                <emoji-picker id="emojiPicker" class="w-full" locale="en"></emoji-picker>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="toggleEmojiPicker()" aria-label="Choose emoji" class="px-2 text-xl text-yellow-400">☺</button>
+                <input id="messageInput" type="text" placeholder="Message..."
+                       class="min-w-0 flex-1 bg-zinc-800 border border-zinc-700 rounded-full px-4 py-3 outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500/40 transition"
+                       onkeydown="if(event.key==='Enter') sendMessage()"/>
+                <button id="voiceNoteButton" type="button" onclick="toggleVoiceNote()" aria-label="Record voice note" title="Record voice note" class="px-3 rounded-full bg-zinc-800 text-pink-400"><i class="fa-solid fa-microphone"></i></button>
+                <button onclick="sendMessage()"
+                        class="bg-gradient-to-r from-pink-500 to-purple-600 hover:opacity-90 px-5 rounded-full font-semibold transition">
+                  <span class="hidden sm:inline">Send</span><i class="fa-solid fa-paper-plane sm:ml-2"></i>
+                </button>
+              </div>
+              <p id="recordingStatus" class="hidden text-xs text-pink-400 mt-2">Recording voice note… click the microphone to stop.</p>
+            </div>
+          </div>
+        </div>
+        <section class="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4">
+          <div class="mb-3 flex items-center justify-between"><h3 class="font-semibold">Call history</h3><button type="button" onclick="clearCallLog()" class="text-xs text-zinc-400 hover:text-white">Clear history</button></div>
+          <div id="callLogList" class="divide-y divide-zinc-800"></div>
+        </section>
+        <div id="callOverlay" class="hidden fixed inset-0 z-[70] bg-black/90 items-center justify-center p-4">
+          <div class="w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-900 p-5 text-center">
+            <p id="callStatus" class="mb-4 text-lg font-semibold">Calling…</p>
+            <div class="relative overflow-hidden rounded-xl bg-black">
+              <video id="remoteCallVideo" autoplay playsinline class="hidden max-h-[55vh] w-full object-contain"></video>
+              <video id="localCallVideo" autoplay muted playsinline class="hidden absolute bottom-3 right-3 w-28 rounded-lg border border-white/40"></video>
+              <audio id="remoteCallAudio" autoplay class="hidden"></audio>
+              <div id="audioCallPlaceholder" class="flex h-48 items-center justify-center text-5xl text-pink-400"><i class="fa-solid fa-phone"></i></div>
+            </div>
+            <div id="incomingCallActions" class="hidden justify-center gap-3 mt-5"><button onclick="acceptCall()" class="rounded-xl bg-green-600 px-5 py-2 font-semibold">Accept</button><button onclick="endCall(true, 'declined')" class="rounded-xl bg-red-600 px-5 py-2 font-semibold">Decline</button></div>
+            <button id="hangupButton" onclick="endCall()" class="mt-5 rounded-xl bg-red-600 px-5 py-2 font-semibold">End call</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== PROFILE PAGE ========== -->
+      <div id="profilePage" class="hidden max-w-3xl mx-auto">
+        <div class="flex items-center gap-8 mb-10">
+          <img id="profileAvatar" class="w-28 h-28 rounded-full object-cover border-2 border-zinc-700"/>
+          <div>
+            <div class="flex items-center gap-4 mb-3">
+              <h2 id="profileUsername" class="text-2xl font-light"></h2>
+              <button onclick="editProfile()" class="text-sm border border-zinc-600 px-4 py-1.5 rounded-lg hover:bg-zinc-800">
+                Edit profile
+              </button>
+              <button onclick="logout()" class="text-sm border border-zinc-600 px-4 py-1.5 rounded-lg hover:bg-zinc-800">
+                Log out
+              </button>
+            </div>
+            <div class="flex gap-8 text-sm mb-3">
+              <span><strong id="postCount">0</strong> posts</span>
+              <span><strong id="followerCount">0</strong> followers</span>
+              <span><strong id="followingCount">0</strong> following</span>
+              <span><strong id="profileLikeCount">0</strong> likes</span>
+            </div>
+            <p id="profileName" class="font-semibold"></p>
+            <p id="profileBio" class="text-sm text-gray-400 mt-1"></p>
+          </div>
+        </div>
+        <div id="profilePosts" class="grid grid-cols-3 gap-1"></div>
+        <div id="editProfileModal" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
+          <form id="editProfileForm" class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4">
+            <h3 class="text-xl font-semibold">Edit profile</h3>
+            <input id="editName" type="text" placeholder="Full name" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500"/>
+            <textarea id="editBio" rows="3" maxlength="160" placeholder="Bio" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-pink-500 resize-none"></textarea>
+            <label class="block text-sm text-gray-300">Profile picture<input id="editAvatar" type="file" accept="image/*" class="block w-full mt-2 text-sm"/></label>
+            <div class="flex gap-3"><button type="submit" class="flex-1 bg-pink-600 py-2.5 rounded-xl font-semibold">Save changes</button><button type="button" onclick="closeEditProfile()" class="px-5 bg-zinc-700 rounded-xl">Cancel</button></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ========== EXPLORE PAGE ========== -->
+      <div id="explorePage" class="hidden">
+        <h2 class="text-xl font-bold mb-6">Explore</h2>
+        <div id="exploreGrid" class="grid grid-cols-3 gap-1"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ==================== DATA ====================
+    let currentUser = null;
+    let activeChatUser = null;
+    let peerConnection = null;
+    let callStream = null;
+    let currentCall = null;
+    let pendingCallOffer = null;
+    let queuedIceCandidates = [];
+    let callConnectedAt = null;
+    let callTimeout = null;
+    let voiceRecorder = null;
+    let voiceChunks = [];
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('vybe_app') : null;
+    let supabaseClient = null;
+    let callRealtimeChannel = null;
+    let inboxRealtimeChannel = null;
+
+    // Configure a Supabase project to share app data across devices.
+    // Create public.app_data with columns: id text primary key, data jsonb not null.
+    const ONLINE_DB = {
+      // Add your Supabase Project URL and publishable/anon key here. Never put a service_role key in browser code.
+      url: 'https://YOUR_PROJECT.supabase.co',
+      anonKey: 'YOUR_SUPABASE_ANON_KEY',
+      table: 'app_data'
+    };
+    const onlineCollections = ['users', 'posts', 'messages', 'stories', 'callLog', 'callSignals'];
+    let onlineSyncing = false;
+
+    function onlineDatabaseConfigured() {
+      return ONLINE_DB.url.startsWith('https://') && !ONLINE_DB.url.includes('YOUR_PROJECT') &&
+        Boolean(ONLINE_DB.anonKey) && !ONLINE_DB.anonKey.includes('YOUR_SUPABASE');
+    }
+
+    function initRealtime() {
+      if (!onlineDatabaseConfigured() || !window.supabase?.createClient || !currentUser) return false;
+      if (!supabaseClient) supabaseClient = window.supabase.createClient(ONLINE_DB.url, ONLINE_DB.anonKey);
+      if (callRealtimeChannel) supabaseClient.removeChannel(callRealtimeChannel);
+      if (inboxRealtimeChannel) supabaseClient.removeChannel(inboxRealtimeChannel);
+      callRealtimeChannel = supabaseClient.channel(`vybe-calls-${currentUser.id}`)
+        .on('broadcast', { event: 'signal' }, ({ payload }) => handleCallSignal(payload))
+        .subscribe();
+      inboxRealtimeChannel = supabaseClient.channel(`vybe-inbox-${currentUser.id}`)
+        .on('broadcast', { event: 'message' }, ({ payload }) => receiveRealtimeMessage(payload))
+        .subscribe();
+      return true;
+    }
+
+    async function broadcastToUser(userId, event, payload) {
+      if (!supabaseClient || !userId) return false;
+      const topic = event === 'signal' ? `vybe-calls-${userId}` : `vybe-inbox-${userId}`;
+      const channel = supabaseClient.channel(topic);
+      try {
+        const result = await channel.send({ type: 'broadcast', event, payload });
+        return result === 'ok';
+      } catch (error) {
+        console.warn('Realtime delivery failed:', error);
+        return false;
+      } finally {
+        supabaseClient.removeChannel(channel);
+      }
+    }
+
+    function receiveRealtimeMessage(msg) {
+      if (!msg || msg.to !== currentUser?.id) return;
+      const messages = getMessages();
+      if (!messages.some(item => item.id === msg.id)) {
+        messages.push(msg);
+        saveMessages(messages);
+      }
+      if (activeChatUser && (msg.from === activeChatUser.id || msg.to === activeChatUser.id)) renderMessages();
+    }
+
+    async function writeOnlineCollection(id, data) {
+      if (!onlineDatabaseConfigured()) return;
+      try {
+        const response = await fetch(`${ONLINE_DB.url}/rest/v1/${ONLINE_DB.table}?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            apikey: ONLINE_DB.anonKey,
+            Authorization: `Bearer ${ONLINE_DB.anonKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({ id, data })
+        });
+        if (!response.ok) throw new Error(`Save failed (${response.status})`);
+      } catch (error) {
+        console.warn('Online save failed; browser data is still available:', error);
+      }
+    }
+
+    async function syncOnlineData(initial = false) {
+      if (!onlineDatabaseConfigured()) return;
+      onlineSyncing = true;
+      try {
+        const response = await fetch(`${ONLINE_DB.url}/rest/v1/${ONLINE_DB.table}?select=id,data`, {
+          headers: { apikey: ONLINE_DB.anonKey, Authorization: `Bearer ${ONLINE_DB.anonKey}` }
+        });
+        if (!response.ok) throw new Error(`Load failed (${response.status})`);
+        const rows = await response.json();
+        const remote = new Map(rows.map(row => [row.id, row.data]));
+        let changed = false;
+        for (const key of onlineCollections) {
+          if (remote.has(key)) {
+            const value = JSON.stringify(remote.get(key));
+            if (localStorage.getItem(key) !== value) {
+              localStorage.setItem(key, value);
+              changed = true;
+            }
+          } else {
+            const local = JSON.parse(localStorage.getItem(key) || '[]');
+            if (local.length) await writeOnlineCollection(key, local);
+          }
+        }
+        const saved = localStorage.getItem('currentUser');
+        if (saved) currentUser = JSON.parse(saved);
+        if (initial && currentUser) enterApp();
+        else if (changed && currentUser) {
+          syncCurrentUser();
+          renderFeed(); renderStories(); renderProfile(); renderExplore(); renderConversations(); renderCallLog();
+          if (activeChatUser) renderMessages();
+        }
+      } catch (error) {
+        console.warn('Online data unavailable; using browser data:', error);
+      } finally {
+        onlineSyncing = false;
+      }
+    }
+
+    // Load data
+    function getUsers() {
+      return JSON.parse(localStorage.getItem('users') || '[]');
+    }
+    function saveUsers(users) {
+      localStorage.setItem('users', JSON.stringify(users));
+      writeOnlineCollection('users', users);
+    }
+    function getPosts() {
+      return JSON.parse(localStorage.getItem('posts') || '[]');
+    }
+    function savePosts(posts) {
+      localStorage.setItem('posts', JSON.stringify(posts));
+      writeOnlineCollection('posts', posts);
+    }
+    function getMessages() {
+      return JSON.parse(localStorage.getItem('messages') || '[]');
+    }
+    function saveMessages(messages) {
+      localStorage.setItem('messages', JSON.stringify(messages));
+      writeOnlineCollection('messages', messages);
+    }
+    function getCallLog() {
+      return JSON.parse(localStorage.getItem('callLog') || '[]');
+    }
+    function updateCallLog(call, status, duration = 0) {
+      if (!call || !currentUser) return;
+      const log = getCallLog();
+      const entry = { id: call.id, ownerId: currentUser.id, peerId: call.peerId,
+        peerName: call.peerName || getUsers().find(user => user.id === call.peerId)?.username || 'Unknown user',
+        mode: call.mode || 'audio', direction: call.direction || 'outgoing', status,
+        time: call.time || new Date().toISOString(), duration };
+      const index = log.findIndex(item => item.id === entry.id && item.ownerId === entry.ownerId);
+      if (index < 0) log.unshift(entry); else log[index] = { ...log[index], ...entry };
+      localStorage.setItem('callLog', JSON.stringify(log.slice(0, 100)));
+      writeOnlineCollection('callLog', log.slice(0, 100));
+      renderCallLog();
+    }
+    function renderCallLog() {
+      const list = document.getElementById('callLogList');
+      if (!list || !currentUser) return;
+      const entries = getCallLog().filter(item => item.ownerId === currentUser.id);
+      list.innerHTML = entries.map(item => {
+        const missed = item.status === 'missed';
+        const icon = item.mode === 'video' ? 'fa-video' : 'fa-phone';
+        const direction = item.direction === 'incoming' ? 'Incoming' : 'Outgoing';
+        const duration = item.duration ? ` · ${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}` : '';
+        return `<div class="flex items-center gap-3 py-3"><span class="flex h-9 w-9 items-center justify-center rounded-full ${missed ? 'bg-red-500/15 text-red-400' : 'bg-zinc-800 text-pink-400'}"><i class="fa-solid ${icon}"></i></span><div class="min-w-0 flex-1"><div class="truncate font-medium">${escapeHTML(item.peerName)}</div><div class="text-xs ${missed ? 'text-red-400' : 'text-zinc-500'}">${direction} ${escapeHTML(item.mode)} · ${escapeHTML(item.status)}${duration} · ${escapeHTML(timeAgo(item.time))}</div></div><button type="button" onclick="callBack('${escapeHTML(item.peerId)}', '${escapeHTML(item.mode)}')" aria-label="Call back" class="rounded-lg px-3 py-2 text-pink-400 hover:bg-zinc-800"><i class="fa-solid ${icon}"></i></button></div>`;
+      }).join('') || '<p class="py-5 text-center text-sm text-zinc-500">No calls yet.</p>';
+    }
+    function clearCallLog() {
+      const log = getCallLog().filter(item => item.ownerId !== currentUser.id);
+      localStorage.setItem('callLog', JSON.stringify(log));
+      writeOnlineCollection('callLog', log);
+      renderCallLog();
+    }
+    function callBack(userId, mode) {
+      if (!getUsers().some(user => user.id === userId)) return alert('This user is no longer available.');
+      showPage('chat');
+      openChat(userId);
+      startCall(mode === 'video' ? 'video' : 'audio');
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+    function imageSource(value) {
+      const source = String(value || '');
+      return /^(https?:\/\/|data:image\/)/i.test(source) ? source : '';
+    }
+    function renderPostMedia(post, className, fallbackSize) {
+      const source = String(post.imageUrl || '');
+      if ((post.mediaType || '').startsWith('video/') && /^(https?:\/\/|data:video\/)/i.test(source)) {
+        return `<video src="${escapeHTML(source)}" class="${className}" controls playsinline preload="metadata"></video>`;
+      }
+      return `<img src="${imageSource(source)}" class="${className}" onerror="this.src='https://picsum.photos/${fallbackSize}/${fallbackSize}'"/>`;
+    }
+    function syncCurrentUser() {
+      if (!currentUser) return;
+      const updated = getUsers().find(user => user.id === currentUser.id);
+      if (updated) currentUser = updated;
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    }
+
+    // ==================== AUTH ====================
+    document.getElementById('loginTab').onclick = () => {
+      document.getElementById('loginTab').classList.add('bg-zinc-700');
+      document.getElementById('registerTab').classList.remove('bg-zinc-700');
+      document.getElementById('registerTab').classList.add('text-gray-400');
+      document.getElementById('loginForm').classList.remove('hidden');
+      document.getElementById('registerForm').classList.add('hidden');
+    };
+    document.getElementById('registerTab').onclick = () => {
+      document.getElementById('registerTab').classList.add('bg-zinc-700');
+      document.getElementById('loginTab').classList.remove('bg-zinc-700');
+      document.getElementById('loginTab').classList.add('text-gray-400');
+      document.getElementById('registerForm').classList.remove('hidden');
+      document.getElementById('loginForm').classList.add('hidden');
+    };
+
+    document.getElementById('registerForm').onsubmit = (e) => {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const username = document.getElementById('regUsername').value.trim().toLowerCase();
+      const password = document.getElementById('regPassword').value;
+
+      if (!name || !username || !password) return alert('Please fill all fields');
+
+      const users = getUsers();
+      if (users.find(u => u.username === username)) {
+        return alert('Username already taken');
+      }
+
+      const newUser = {
+        id: Date.now().toString(),
+        name,
+        username,
+        password,
+        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`,
+        bio: '',
+        following: [],
+        createdAt: new Date().toISOString()
+      };
+      users.push(newUser);
+      saveUsers(users);
+      currentUser = newUser;
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+      enterApp();
+    };
+
+    document.getElementById('loginForm').onsubmit = (e) => {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+
+      const users = getUsers();
+      const user = users.find(u => u.username === username && u.password === password);
+      if (!user) return alert('Invalid username or password');
+
+      currentUser = user;
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+      enterApp();
+    };
+
+    function logout() {
+      localStorage.removeItem('currentUser');
+      currentUser = null;
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    }
+
+    function enterApp() {
+      initRealtime();
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      document.getElementById('navAvatar').src = currentUser.avatar;
+      document.getElementById('profileAvatar').src = currentUser.avatar;
+      document.getElementById('profileUsername').textContent = currentUser.username;
+      document.getElementById('profileName').textContent = currentUser.name;
+      document.getElementById('profileBio').textContent = currentUser.bio || '';
+      renderFeed();
+      renderStories();
+      renderProfile();
+      renderConversations();
+      renderExplore();
+      renderCallLog();
+    }
+
+    // ==================== PAGES ====================
+    function showPage(page) {
+      ['feed', 'create', 'chat', 'profile', 'explore'].forEach(p => {
+        document.getElementById(p + 'Page').classList.add('hidden');
+      });
+      document.getElementById(page + 'Page').classList.remove('hidden');
+      if (page === 'chat') { renderConversations(); renderCallLog(); }
+      if (page === 'profile') renderProfile();
+      if (page === 'explore') renderExplore();
+    }
+
+    // ==================== POSTS ====================
+    async function createPost() {
+      const file = document.getElementById('postImageFile').files[0];
+      const caption = document.getElementById('postCaption').value.trim();
+      if (!file) return alert('Please choose an image or video');
+      if ((!file.type.startsWith('image/') && !file.type.startsWith('video/')) || file.size > 2 * 1024 * 1024) {
+        return alert('Choose an image or video smaller than 2 MB. Larger files are blocked by the upload limit.');
+      }
+
+      let imageUrl;
+      try {
+        imageUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      } catch {
+        return alert('Could not read the selected photo');
+      }
+
+      const posts = getPosts();
+      posts.unshift({
+        id: Date.now().toString(),
+        userId: currentUser.id,
+        username: currentUser.username,
+        avatar: currentUser.avatar,
+        imageUrl,
+        mediaType: file.type,
+        caption,
+        likes: [],
+        views: [],
+        comments: [],
+        createdAt: new Date().toISOString()
+      });
+      savePosts(posts);
+      document.getElementById('postImageFile').value = '';
+      document.getElementById('postCaption').value = '';
+      showPage('feed');
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const posts = getPosts();
+      const users = getUsers();
+      const container = document.getElementById('postsContainer');
+      container.innerHTML = '';
+
+      if (posts.length === 0) {
+        container.innerHTML = `<div class="text-center text-gray-500 py-20">No posts yet. Be the first to share something!</div>`;
+        return;
+      }
+
+      let viewsUpdated = false;
+      posts.forEach(post => {
+        post.likes = Array.isArray(post.likes) ? post.likes : [];
+        post.views = Array.isArray(post.views) ? post.views : [];
+        if (!post.views.includes(currentUser.id)) {
+          post.views.push(currentUser.id);
+          viewsUpdated = true;
+        }
+        post.comments = Array.isArray(post.comments) ? post.comments : [];
+        const author = users.find(user => user.id === post.userId);
+        const authorAvatar = imageSource(author?.avatar || post.avatar);
+        const liked = post.likes.includes(currentUser.id);
+        const isFollowing = (currentUser.following || []).includes(post.userId);
+        const el = document.createElement('div');
+        el.className = 'bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden';
+        el.innerHTML = `
+          <div class="flex items-center gap-3 p-3">
+            <img src="${authorAvatar}" class="w-9 h-9 rounded-full object-cover"/>
+            <span class="font-semibold text-sm">${escapeHTML(post.username)}</span>
+            ${post.userId !== currentUser.id ? `<button onclick="toggleFollow('${escapeHTML(post.userId)}')" class="ml-auto text-sm font-semibold text-pink-400">${isFollowing ? 'Following' : 'Follow'}</button>` : ''}
+          </div>
+          ${renderPostMedia(post, 'w-full aspect-square object-cover', 600)}
+          <div class="p-3">
+            <div class="flex gap-4 text-2xl mb-2">
+              <button onclick="toggleLike('${post.id}')" class="${liked ? 'text-red-500' : ''}">
+                <i class="fa-${liked ? 'solid' : 'regular'} fa-heart"></i>
+              </button>
+              <button onclick="toggleComments('${escapeHTML(post.id)}')" aria-label="View comments"><i class="fa-regular fa-comment"></i></button>
+              <button><i class="fa-regular fa-paper-plane"></i></button>
+            </div>
+            <div class="font-semibold text-sm mb-1">${post.likes.length} likes</div>
+            <div class="text-xs text-gray-400 mb-1">${post.views.length} views</div>
+            <div class="text-sm"><span class="font-semibold">${escapeHTML(post.username)}</span> ${escapeHTML(post.caption || '')}</div>
+            <div class="text-xs text-gray-400 mt-1">${post.comments.length} comments</div>
+            <div id="comments-${escapeHTML(post.id)}" class="hidden mt-3 space-y-2">
+              <div class="max-h-36 overflow-y-auto space-y-2">${post.comments.map(comment => {
+                const commenter = users.find(user => user.id === comment.userId);
+                return `<div class="flex items-start gap-2"><img src="${imageSource(commenter?.avatar)}" class="w-7 h-7 rounded-full object-cover flex-shrink-0"/><p class="text-sm"><span class="font-semibold">${escapeHTML(commenter?.name || comment.username)}</span><span class="ml-2">${escapeHTML(comment.text)}</span></p></div>`;
+              }).join('')}</div>
+              <form onsubmit="addComment(event, '${escapeHTML(post.id)}')" class="flex gap-2"><input id="commentInput-${escapeHTML(post.id)}" maxlength="500" placeholder="Add a comment..." class="min-w-0 flex-1 bg-zinc-800 rounded-lg px-3 py-2 text-sm outline-none"/><button class="text-pink-400 text-sm font-semibold">Post</button></form>
+            </div>
+            <div class="text-xs text-gray-500 mt-2">${timeAgo(post.createdAt)}</div>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+      if (viewsUpdated) savePosts(posts);
+    }
+
+    function toggleLike(postId) {
+      const posts = getPosts();
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+      const idx = post.likes.indexOf(currentUser.id);
+      if (idx === -1) post.likes.push(currentUser.id);
+      else post.likes.splice(idx, 1);
+      savePosts(posts);
+      renderFeed();
+    }
+
+    function toggleFollow(userId) {
+      if (userId === currentUser.id) return;
+      const users = getUsers();
+      const me = users.find(user => user.id === currentUser.id);
+      if (!me) return;
+      me.following = Array.isArray(me.following) ? me.following : [];
+      me.following = me.following.includes(userId) ? me.following.filter(id => id !== userId) : [...me.following, userId];
+      saveUsers(users);
+      syncCurrentUser();
+      renderFeed();
+      renderProfile();
+    }
+
+    function toggleComments(postId) {
+      document.getElementById(`comments-${postId}`)?.classList.toggle('hidden');
+    }
+
+    function addComment(event, postId) {
+      event.preventDefault();
+      const input = document.getElementById(`commentInput-${postId}`);
+      const text = input.value.trim();
+      if (!text) return;
+      const posts = getPosts();
+      const post = posts.find(item => item.id === postId);
+      if (!post) return;
+      post.comments = Array.isArray(post.comments) ? post.comments : [];
+      post.comments.push({ id: Date.now().toString(), userId: currentUser.id, username: currentUser.username, text, createdAt: new Date().toISOString() });
+      savePosts(posts);
+      renderFeed();
+      document.getElementById(`comments-${postId}`)?.classList.remove('hidden');
+    }
+
+    // ==================== STORIES ====================
+    function renderStories() {
+      const container = document.getElementById('storiesContainer');
+      const activeStories = JSON.parse(localStorage.getItem('stories') || '[]')
+        .filter(story => Date.now() - new Date(story.createdAt).getTime() < 24 * 60 * 60 * 1000);
+      localStorage.setItem('stories', JSON.stringify(activeStories));
+      const latestByUser = new Map();
+      activeStories.forEach(story => latestByUser.set(story.userId, story));
+      container.innerHTML = '';
+      [...latestByUser.values()].filter(story => story.userId !== currentUser.id).slice(0, 8).forEach(story => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'flex flex-col items-center gap-1 min-w-[72px]';
+        item.innerHTML = `<div class="w-16 h-16 rounded-full story-ring p-[2px]"><img src="${imageSource(story.avatar)}" class="w-full h-full rounded-full object-cover border-2 border-black"/></div><span class="text-xs truncate w-16 text-center">${escapeHTML(story.username)}</span>`;
+        item.onclick = () => viewStory(story.imageUrl);
+        container.appendChild(item);
+      });
+    }
+
+    function addStory() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = async () => {
+        const file = input.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) {
+          return alert('Choose an image smaller than 2 MB.');
+        }
+
+        let imageUrl;
+        try {
+          imageUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+        } catch {
+          return alert('Could not read the selected photo');
+        }
+
+        const stories = JSON.parse(localStorage.getItem('stories') || '[]');
+        stories.push({
+          id: Date.now().toString(), userId: currentUser.id, username: currentUser.username,
+          avatar: currentUser.avatar, imageUrl, createdAt: new Date().toISOString()
+        });
+        localStorage.setItem('stories', JSON.stringify(stories));
+        writeOnlineCollection('stories', stories);
+        renderStories();
+        viewStory(imageUrl);
+      };
+      input.click();
+    }
+
+    function viewStory(imageUrl) {
+      document.getElementById('storyViewerImage').src = imageSource(imageUrl);
+      document.getElementById('storyViewer').classList.remove('hidden');
+      document.getElementById('storyViewer').classList.add('flex');
+    }
+
+    function closeStory() {
+      const viewer = document.getElementById('storyViewer');
+      viewer.classList.add('hidden');
+      viewer.classList.remove('flex');
+    }
+
+    // ==================== PROFILE ====================
+    function renderProfile() {
+      const allPosts = getPosts();
+      const posts = allPosts.filter(p => p.userId === currentUser.id);
+      const users = getUsers();
+      document.getElementById('postCount').textContent = posts.length;
+      document.getElementById('followerCount').textContent = users.filter(user => (user.following || []).includes(currentUser.id)).length;
+      document.getElementById('followingCount').textContent = (currentUser.following || []).length;
+      document.getElementById('profileLikeCount').textContent = posts.reduce((total, post) => total + (Array.isArray(post.likes) ? post.likes.length : 0), 0);
+      document.getElementById('profileName').textContent = currentUser.name;
+      document.getElementById('profileBio').textContent = currentUser.bio || '';
+      document.getElementById('profileAvatar').src = imageSource(currentUser.avatar);
+      const grid = document.getElementById('profilePosts');
+      grid.innerHTML = posts.map(p => `
+        <div class="aspect-square bg-zinc-800">${renderPostMedia(p, 'w-full h-full object-cover', 300)}</div>
+      `).join('');
+    }
+
+    function editProfile() {
+      document.getElementById('editName').value = currentUser.name || '';
+      document.getElementById('editBio').value = currentUser.bio || '';
+      document.getElementById('editAvatar').value = '';
+      document.getElementById('editProfileModal').classList.remove('hidden');
+    }
+    function closeEditProfile() {
+      document.getElementById('editProfileModal').classList.add('hidden');
+    }
+    document.getElementById('editProfileForm').onsubmit = async event => {
+      event.preventDefault();
+      const name = document.getElementById('editName').value.trim();
+      if (!name) return alert('Please enter your name');
+      const file = document.getElementById('editAvatar').files[0];
+      let avatar = currentUser.avatar;
+      if (file) {
+        if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) return alert('Choose an image under 2 MB');
+        avatar = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+      const users = getUsers();
+      const user = users.find(item => item.id === currentUser.id);
+      if (!user) return;
+      user.name = name;
+      user.bio = document.getElementById('editBio').value.trim();
+      user.avatar = avatar;
+      saveUsers(users);
+      syncCurrentUser();
+      document.getElementById('navAvatar').src = imageSource(currentUser.avatar);
+      document.getElementById('profileUsername').textContent = currentUser.username;
+      closeEditProfile();
+      renderFeed(); renderStories(); renderProfile(); renderConversations();
+    };
+
+    // ==================== EXPLORE ====================
+    function renderExplore() {
+      const posts = getPosts();
+      document.getElementById('exploreGrid').innerHTML = posts.map(p => `
+        <div class="aspect-square bg-zinc-800">${renderPostMedia(p, 'w-full h-full object-cover', 300)}</div>
+      `).join('');
+    }
+
+    // ==================== CHAT ====================
+    function renderConversations() {
+      const users = getUsers().filter(u => u.id !== currentUser.id);
+      const list = document.getElementById('conversationsList');
+      list.innerHTML = users.map(u => `
+        <button type="button" onclick="openChat('${escapeHTML(u.id)}')"
+             class="w-full text-left flex items-center gap-3 p-4 hover:bg-zinc-800/80 transition border-b border-zinc-800/50 ${activeChatUser?.id === u.id ? 'bg-pink-500/10 border-l-2 border-l-pink-500' : ''}">
+          <img src="${imageSource(u.avatar)}" class="w-12 h-12 rounded-full object-cover ring-2 ring-zinc-700" alt=""/>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-sm truncate">${escapeHTML(u.username)}</div>
+            <div class="text-xs text-zinc-500 mt-1 truncate">Start a conversation</div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-[10px] text-zinc-600"></i>
+        </button>
+      `).join('') || '<div class="p-8 text-center"><div class="mx-auto mb-3 w-12 h-12 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500"><i class="fa-regular fa-comments"></i></div><p class="text-sm text-zinc-400">No conversations yet</p><p class="text-xs text-zinc-600 mt-1">Register another account to start chatting.</p></div>';
+    }
+
+    function openChat(userId) {
+      activeChatUser = getUsers().find(u => u.id === userId);
+      if (!activeChatUser) return;
+      document.getElementById('chatHeader').innerHTML = `
+        <img src="${imageSource(activeChatUser.avatar)}" class="w-10 h-10 rounded-full object-cover ring-2 ring-pink-500/40" alt=""/>
+        <div class="min-w-0 flex-1"><div class="font-semibold">${escapeHTML(activeChatUser.username)}</div><div class="text-xs text-emerald-400 font-normal mt-0.5">Conversation</div></div>
+        <button type="button" onclick="startCall('audio')" aria-label="Voice call" title="Voice call" class="rounded-lg p-2 text-pink-400 hover:bg-zinc-800"><i class="fa-solid fa-phone"></i></button>
+        <button type="button" onclick="startCall('video')" aria-label="Video call" title="Video call" class="rounded-lg p-2 text-pink-400 hover:bg-zinc-800"><i class="fa-solid fa-video"></i></button>
+      `;
+      document.getElementById('chatInputArea').classList.remove('hidden');
+      renderConversations();
+      renderMessages();
+    }
+
+    function renderMessages() {
+      if (!activeChatUser) return;
+      const messages = getMessages().filter(m =>
+        (m.from === currentUser.id && m.to === activeChatUser.id) ||
+        (m.from === activeChatUser.id && m.to === currentUser.id)
+      );
+      const container = document.getElementById('messagesContainer');
+      if (!messages.length) {
+        container.innerHTML = '<div class="h-full min-h-48 flex flex-col items-center justify-center text-center"><div class="w-14 h-14 rounded-full bg-zinc-800 flex items-center justify-center text-pink-400 text-xl mb-3"><i class="fa-regular fa-paper-plane"></i></div><p class="font-medium text-zinc-300">Say hello</p><p class="text-sm text-zinc-500 mt-1">Send a message to start the conversation.</p></div>';
+        return;
+      }
+      container.innerHTML = messages.map(m => {
+        const isMe = m.from === currentUser.id;
+        const content = m.type === 'voice' && /^data:audio\//i.test(m.audio || '')
+          ? `<audio controls preload="metadata" src="${escapeHTML(m.audio)}" class="max-w-full"></audio>`
+          : `<div class="whitespace-pre-wrap break-words">${escapeHTML(m.text)}</div>`;
+        return `
+          <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+            <div class="message-bubble px-4 py-2.5 rounded-2xl text-sm shadow ${
+              isMe ? 'bg-gradient-to-br from-pink-600 to-purple-700 rounded-br-sm' : 'bg-zinc-800 border border-zinc-700/70 rounded-bl-sm'
+            }">
+              ${content}
+              <div class="text-[10px] mt-1 ${isMe ? 'text-pink-100/70 text-right' : 'text-zinc-500'}">${escapeHTML(timeAgo(m.time))}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text || !activeChatUser) return;
+
+      const messages = getMessages();
+      const msg = {
+        id: Date.now().toString(),
+        from: currentUser.id,
+        to: activeChatUser.id,
+        text,
+        time: new Date().toISOString()
+      };
+      messages.push(msg);
+      saveMessages(messages);
+      input.value = '';
+      document.getElementById('emojiPickerWrap').classList.add('hidden');
+      renderMessages();
+
+      // Broadcast to other tabs
+      if (channel) channel.postMessage({ type: 'new_message', msg });
+      if (onlineDatabaseConfigured()) broadcastToUser(msg.to, 'message', msg);
+    }
+
+    function toggleEmojiPicker() {
+      const wrap = document.getElementById('emojiPickerWrap');
+      wrap.classList.toggle('hidden');
+    }
+
+    function insertEmoji(emoji) {
+      const input = document.getElementById('messageInput');
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
+      input.focus();
+      input.setSelectionRange(start + emoji.length, start + emoji.length);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const picker = document.getElementById('emojiPicker');
+      picker?.addEventListener('emoji-click', event => {
+        insertEmoji(event.detail.unicode);
+        document.getElementById('emojiPickerWrap').classList.add('hidden');
+      });
+    });
+
+    async function toggleVoiceNote() {
+      if (voiceRecorder?.state === 'recording') { voiceRecorder.stop(); return; }
+      if (!activeChatUser || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return alert('Voice recording is not supported in this browser.');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        voiceChunks = [];
+        voiceRecorder = new MediaRecorder(stream);
+        voiceRecorder.ondataavailable = event => { if (event.data.size) voiceChunks.push(event.data); };
+        voiceRecorder.onstop = async () => {
+          stream.getTracks().forEach(track => track.stop());
+          document.getElementById('recordingStatus').classList.add('hidden');
+          document.getElementById('voiceNoteButton').classList.remove('text-red-400');
+          if (!voiceChunks.length) return;
+          const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' });
+          const audio = await new Promise((resolve, reject) => {
+            const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob);
+          });
+          const msg = { id: Date.now().toString(), from: currentUser.id, to: activeChatUser.id, type: 'voice', audio, time: new Date().toISOString() };
+          const messages = getMessages(); messages.push(msg); saveMessages(messages); renderMessages();
+          if (channel) channel.postMessage({ type: 'new_message', msg });
+      if (onlineDatabaseConfigured()) broadcastToUser(msg.to, 'message', msg);
+        };
+        voiceRecorder.start();
+        document.getElementById('recordingStatus').classList.remove('hidden');
+        document.getElementById('voiceNoteButton').classList.add('text-red-400');
+        setTimeout(() => { if (voiceRecorder?.state === 'recording') voiceRecorder.stop(); }, 60000);
+      } catch { alert('Microphone access is required to record a voice note.'); }
+    }
+
+    const seenCallSignals = new Set();
+
+    function sendCallSignal(type, extra = {}) {
+      if (!currentCall) return;
+      const signal = { id: `${Date.now()}-${Math.random()}`, type, callId: currentCall.id, from: currentUser.id, to: currentCall.peerId, time: new Date().toISOString(), ...extra };
+      if (channel) channel.postMessage(signal);
+      if (onlineDatabaseConfigured()) broadcastToUser(currentCall.peerId, 'signal', signal);
+
+      // Relay call signaling through Supabase too, so calls can work across devices.
+      const signals = JSON.parse(localStorage.getItem('callSignals') || '[]');
+      signals.push(signal);
+      const recent = signals.filter(item => Date.now() - new Date(item.time).getTime() < 5 * 60 * 1000).slice(-100);
+      localStorage.setItem('callSignals', JSON.stringify(recent));
+      writeOnlineCollection('callSignals', recent);
+    }
+
+    function processCallSignals() {
+      if (!currentUser) return;
+      const signals = JSON.parse(localStorage.getItem('callSignals') || '[]');
+      signals.forEach(signal => {
+        if (signal?.to !== currentUser.id) return;
+        const seenKey = `${signal.id || signal.callId}-${signal.type}-${signal.from}`;
+        if (seenCallSignals.has(seenKey)) return;
+        seenCallSignals.add(seenKey);
+        handleCallSignal(signal);
+      });
+    }
+
+    async function applyQueuedIceCandidates() {
+      const candidates = queuedIceCandidates.filter(item => item.callId === currentCall?.id);
+      queuedIceCandidates = queuedIceCandidates.filter(item => item.callId !== currentCall?.id);
+      for (const item of candidates) await peerConnection.addIceCandidate(item.candidate);
+    }
+
+    function markCallConnected() {
+      if (!currentCall || callConnectedAt) return;
+      callConnectedAt = Date.now();
+      if (callTimeout) clearTimeout(callTimeout);
+      callTimeout = null;
+      updateCallLog(currentCall, 'connected');
+      document.getElementById('callStatus').textContent = 'Connected';
+    }
+
+    async function prepareCallConnection() {
+      peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      peerConnection.onicecandidate = event => { if (event.candidate) sendCallSignal('call_ice', { candidate: event.candidate }); };
+      peerConnection.ontrack = event => {
+        const stream = event.streams[0];
+        document.getElementById('remoteCallAudio').srcObject = stream;
+        if (currentCall.mode === 'video') {
+          const video = document.getElementById('remoteCallVideo');
+          video.srcObject = stream;
+          video.classList.remove('hidden');
+          document.getElementById('audioCallPlaceholder').classList.add('hidden');
+        }
+        markCallConnected();
+      };
+      peerConnection.onconnectionstatechange = () => { if (peerConnection?.connectionState === 'connected') markCallConnected(); };
+      callStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: currentCall.mode === 'video' });
+      callStream.getTracks().forEach(track => peerConnection.addTrack(track, callStream));
+      if (currentCall.mode === 'video') { const local = document.getElementById('localCallVideo'); local.srcObject = callStream; local.classList.remove('hidden'); }
+    }
+
+    async function startCall(mode) {
+      if (!activeChatUser) return;
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) return alert('Calls require HTTPS (or localhost), a supported browser, and microphone/camera permission.');
+      if (!onlineDatabaseConfigured() || !initRealtime()) return alert('Set your Supabase URL and anon key first. Cross-device calls need Supabase Realtime enabled.');
+      if (currentCall) return;
+      currentCall = { id: `${Date.now()}-${Math.random()}`, peerId: activeChatUser.id, peerName: activeChatUser.username, mode, direction: 'outgoing', time: new Date().toISOString() };
+      callConnectedAt = null;
+      updateCallLog(currentCall, 'calling');
+      showCallOverlay(`Starting ${mode} call…`, false);
+      try {
+        await prepareCallConnection();
+        const offer = await peerConnection.createOffer(); await peerConnection.setLocalDescription(offer);
+        sendCallSignal('call_offer', { offer, mode });
+        document.getElementById('callStatus').textContent = `Calling ${activeChatUser.username}…`;
+        callTimeout = setTimeout(() => { if (currentCall) endCall(true, 'missed'); }, 30000);
+      } catch { endCall(false); alert('Could not start the call. Check microphone/camera permissions.'); }
+    }
+
+    function showCallOverlay(status, incoming) {
+      document.getElementById('callStatus').textContent = status;
+      document.getElementById('callOverlay').classList.remove('hidden'); document.getElementById('callOverlay').classList.add('flex');
+      document.getElementById('incomingCallActions').classList.toggle('hidden', !incoming);
+      document.getElementById('incomingCallActions').classList.toggle('flex', incoming);
+      document.getElementById('hangupButton').classList.toggle('hidden', incoming);
+    }
+
+    async function acceptCall() {
+      if (!pendingCallOffer) return;
+      currentCall = pendingCallOffer;
+      pendingCallOffer = null;
+      if (callTimeout) clearTimeout(callTimeout);
+      callTimeout = null;
+      callConnectedAt = null;
+      document.getElementById('incomingCallActions').classList.add('hidden');
+      document.getElementById('hangupButton').classList.remove('hidden');
+      try {
+        await prepareCallConnection();
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(currentCall.offer));
+        await applyQueuedIceCandidates();
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        sendCallSignal('call_answer', { answer: peerConnection.localDescription });
+        document.getElementById('callStatus').textContent = `Connecting to ${currentCall.peerName}…`;
+        callTimeout = setTimeout(() => { if (currentCall && !callConnectedAt) endCall(true, 'missed'); }, 35000);
+      } catch (error) {
+        console.error('Accept call failed:', error);
+        endCall(true, 'failed');
+        alert('Could not answer the call. Check microphone/camera permission and your Supabase realtime setup.');
+      }
+    }
+
+    function endCall(notifyPeer = true, reason = 'completed') {
+      const call = currentCall || pendingCallOffer;
+      if (!call) return;
+      if (notifyPeer && currentCall) sendCallSignal('call_end', { reason });
+      if (callTimeout) clearTimeout(callTimeout);
+      callTimeout = null;
+      const duration = callConnectedAt ? Math.floor((Date.now() - callConnectedAt) / 1000) : 0;
+      const status = reason === 'completed' && duration > 0 ? 'completed' : reason;
+      updateCallLog(call, status, duration);
+      try { peerConnection?.close(); } catch {}
+      peerConnection = null;
+      if (callStream) callStream.getTracks().forEach(track => track.stop());
+      callStream = null;
+      ['remoteCallVideo', 'localCallVideo', 'remoteCallAudio'].forEach(id => {
+        const media = document.getElementById(id);
+        if (media) { media.pause?.(); media.srcObject = null; media.classList.add('hidden'); }
+      });
+      document.getElementById('audioCallPlaceholder').classList.remove('hidden');
+      document.getElementById('callOverlay').classList.add('hidden');
+      document.getElementById('callOverlay').classList.remove('flex');
+      document.getElementById('incomingCallActions').classList.add('hidden');
+      document.getElementById('hangupButton').classList.remove('hidden');
+      currentCall = null;
+      pendingCallOffer = null;
+      queuedIceCandidates = [];
+      callConnectedAt = null;
+    }
+
+    function handleCallSignal(signal) {
+      if (signal?.to !== currentUser?.id || !signal.type?.startsWith('call_')) return;
+      if (signal.type === 'call_offer') {
+        if (currentCall || pendingCallOffer) { if (channel) channel.postMessage({ type: 'call_end', callId: signal.callId, from: currentUser.id, to: signal.from });
+          if (onlineDatabaseConfigured()) broadcastToUser(signal.from, 'signal', { type: 'call_end', callId: signal.callId, from: currentUser.id, to: signal.from, reason: 'busy' }); return; }
+        const caller = getUsers().find(user => user.id === signal.from);
+        currentCall = { id: signal.callId, peerId: signal.from, peerName: caller?.username || 'Unknown user', mode: signal.mode, direction: 'incoming', time: new Date().toISOString() };
+        pendingCallOffer = { ...currentCall, offer: signal.offer };
+        updateCallLog(currentCall, 'ringing');
+        document.getElementById('callStatus').textContent = `${caller?.username || 'Someone'} is calling (${signal.mode})`;
+        showCallOverlay(document.getElementById('callStatus').textContent, true);
+        callTimeout = setTimeout(() => { if (pendingCallOffer?.id === signal.callId) endCall(true, 'missed'); }, 30000);
+      } else if (currentCall?.id === signal.callId) {
+        if (signal.type === 'call_answer' && peerConnection) {
+          peerConnection.setRemoteDescription(new RTCSessionDescription(signal.answer)).then(async () => { await applyQueuedIceCandidates(); }).catch(() => endCall(false, 'failed'));
+        } else if (signal.type === 'call_ice' && peerConnection) {
+          if (peerConnection.remoteDescription) peerConnection.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(() => {});
+          else queuedIceCandidates.push({ callId: signal.callId, candidate: signal.candidate });
+        } else if (signal.type === 'call_end') endCall(false, signal.reason || (callConnectedAt ? 'completed' : 'missed'));
+      } else if (signal.type === 'call_ice') {
+        queuedIceCandidates.push({ callId: signal.callId, candidate: signal.candidate });
+      }
+    }
+
+    // Listen for messages and call signaling from other tabs/devices
+    if (channel) channel.onmessage = (e) => {
+      const signal = e.data;
+      if (signal?.type?.startsWith('call_')) handleCallSignal(signal);
+      if (e.data.type === 'new_message') {
+        const messages = getMessages();
+        // Avoid duplicates
+        if (!messages.find(m => m.id === e.data.msg.id)) {
+          messages.push(e.data.msg);
+          saveMessages(messages);
+        }
+        if (activeChatUser && (e.data.msg.from === activeChatUser.id || e.data.msg.to === activeChatUser.id)) {
+          renderMessages();
+        }
+      }
+    };
+
+    window.addEventListener('storage', event => {
+      if (!currentUser) return;
+      if (event.key === 'posts' || event.key === 'users') {
+        syncCurrentUser();
+        renderFeed(); renderStories(); renderProfile(); renderExplore(); renderConversations();
+      }
+      if (event.key === 'messages' && activeChatUser) renderMessages();
+      if (event.key === 'callLog') renderCallLog();
+    });
+
+    // ==================== HELPERS ====================
+    function timeAgo(date) {
+      const seconds = Math.floor((new Date() - new Date(date)) / 1000);
+      if (seconds < 60) return 'Just now';
+      if (seconds < 3600) return Math.floor(seconds / 60) + 'm';
+      if (seconds < 86400) return Math.floor(seconds / 3600) + 'h';
+      return Math.floor(seconds / 86400) + 'd';
+    }
+
+    // Close overlays with Escape for a smoother experience.
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { closeStory(); closeEditProfile(); }
+    });
+
+    // ==================== INIT ====================
+    window.onload = async () => {
+      const saved = localStorage.getItem('currentUser');
+      if (saved) currentUser = JSON.parse(saved);
+      if (!onlineDatabaseConfigured()) {
+        console.warn('VYBE is in local-only mode. Add Supabase URL/key and configure database security + Realtime before inviting other users.');
+        if (currentUser) enterApp();
+        return;
+      }
+      await syncOnlineData(true);
+      if (!currentUser) {
+        const localUser = localStorage.getItem('currentUser');
+        if (localUser) { currentUser = JSON.parse(localUser); enterApp(); }
+      }
+      setInterval(() => syncOnlineData(), 5000);
+    };
+  </script>
+</body>
+</html>
